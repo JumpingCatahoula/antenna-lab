@@ -122,7 +122,16 @@ export function attachDescriptions(sources: HTMLElement | HTMLElement[], bar: HT
 
   const pick = (ev: Event) => {
     const t = ev.target as Element;
-    if (t.closest('.desc-bar') || t.closest('.plot')) return;
+    if (t.closest('.desc-bar')) return;
+    // axis and colour-bar titles inside Plotly charts
+    const axis = t.closest('.g-xtitle, .g-ytitle, .cbtitle');
+    if (axis) {
+      const label = (axis.textContent ?? '').replace(/\s+/g, ' ').trim();
+      const text = lookupGlossary(`Axis: ${label}`) ?? lookupGlossary(label);
+      if (text) select({ id: `axis:${label}`, title: `${label} (axis)`, text });
+      return;
+    }
+    if (t.closest('.plot')) return;
     let el = t.closest(SELECTOR) as HTMLElement | null;
     // walk outwards until something has a definition (e.g. a td inside a described tr)
     while (el && list.some((s) => s.contains(el))) {

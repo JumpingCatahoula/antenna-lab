@@ -738,3 +738,10 @@ table.data tbody tr.desc-selected td {
   background: none;
   box-shadow: none;
 }
+/* chart axis / colour-bar titles are clickable for definitions */
+.js-plotly-plot .g-xtitle text,
+.js-plotly-plot .g-ytitle text,
+.js-plotly-plot .cbtitle text {
+  pointer-events: all;
+  cursor: help;
+}

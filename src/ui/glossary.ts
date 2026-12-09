@@ -14,6 +14,29 @@ export const GLOSSARY: [string | RegExp, string][] = [
 
   ['Compute time', 'Time the background worker took for the latest analysis. Large arrays, fine u-v grids and the scan and wideband sweeps take longest; the controls stay live meanwhile.'],
 
+  // ---------- chart axis and colour-bar titles (prefixed "Axis: ") ----------
+  [/^Axis: [xy] \(mm\)$/, 'Position in the aperture plane, measured from the array centre. x runs along the columns (φ = 0°) and y along the rows (φ = 90°).'],
+  ['Axis: Amplitude (dB)', 'Commanded element amplitude relative to the strongest element, set by the taper and attenuator quantization.'],
+  ['Axis: Phase (deg)', 'Commanded element phase, wrapped to ±180°. A linear phase ramp across the aperture steers the beam; steps show phase quantization.'],
+  ['Axis: Active |Γ| (dB)', 'Active reflection coefficient at each element port at the current scan, from mutual coupling. Edge elements are usually worst.'],
+  ['Axis: θ (deg)', 'Angle from broadside within the plotted plane. Negative angles are on the opposite side (azimuth φ + 180°).'],
+  ['Axis: Angle from beam (deg)', 'Angle measured from the beam peak, along the great circle orthogonal to the scan plane.'],
+  ['Axis: Directivity (dBi)', 'Power radiated per unit solid angle relative to an isotropic radiator, from the full numerically integrated pattern.'],
+  [/^Axis: u = sin θ cos φ$/, 'Direction cosine along x. Steering is a shift in u, and grating lobes sit at multiples of λ/dx from the beam. |u| ≤ 1 within visible space.'],
+  [/^Axis: v = sin θ sin φ$/, 'Direction cosine along y. Visible space is the unit circle u² + v² ≤ 1.'],
+  ['Axis: dBi', 'Directivity in dBi, used for the surface colour.'],
+  [/^Axis: Scan angle θ₀ \(deg\)/, 'Commanded scan angle from broadside in the scan plane φ₀. Each point is a full analysis with the beam steered there.'],
+  ['Axis: Directivity at θ₀ (dBi)', 'Directivity in the commanded direction. Its fall-off with scan comes from the element pattern, projected aperture and any grating lobes.'],
+  ['Axis: HPBW in scan plane (deg)', 'Half-power beamwidth in the scan plane. It broadens roughly as 1/cos θ₀ as the projected aperture shrinks.'],
+  ['Axis: Peak sidelobe / grating lobe (dB)', 'Highest lobe outside the main beam, relative to the peak. A grating lobe drives this toward 0 dB.'],
+  ['Axis: Element gain (dBi)', 'Realized gain of a single element (isolated or embedded), including its efficiency.'],
+  ['Axis: |Γ_active| (dB)', 'Magnitude of the active reflection coefficient. −10 dB corresponds to VSWR 1.9:1; values near 0 dB mean almost total reflection.'],
+  ['Axis: Active mismatch loss (dB)', 'Fraction of incident power reflected by the whole array: −10 log(1 − Σ|b|²/Σ|a|²).'],
+  ['Axis: Frequency (GHz)', 'Analysis frequency across the swept band, with steering commands held fixed at their f₀ settings.'],
+  ['Axis: Beam peak θ (deg)', 'Where the beam actually points at each frequency. A sloped line means beam squint.'],
+  ['Axis: Directivity at θ₀ vs ideal TTD array (dB)', 'Loss in the intended direction compared with an ideal true-time-delay array at the same frequency. The 1 dB line defines the instantaneous bandwidth.'],
+  ['Axis: Receive DC power (W)', 'DC power drawn by the receive electronics, stacked by component.'],
+
   // ---------- chart legend entries (prefixed "Legend: ") ----------
   ['Legend: Elements', 'One marker per element at its position on the aperture, coloured by the quantity chosen above the chart. Hover a marker for its amplitude, phase, subarray and active |Γ|.'],
   [/^Legend: Failed( elements)?$/, 'Elements switched off by the random failure model. They contribute nothing to the pattern, which raises the sidelobe floor.'],
