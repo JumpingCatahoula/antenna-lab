@@ -56,7 +56,7 @@ export function systemTab(): Tab {
           .join('')}</tr></thead><tbody>${rows
           .map(([label, f]) => `<tr><td>${label}</td>${order.map((a) => `<td class="${a.arch === cfg.architecture ? 'current' : ''}">${f(a)}</td>`).join('')}</tr>`)
           .join('')}</tbody></table>
-        <p class="note">Same aperture, receive directivity ${fmt(s.rxDirDbi, 2)} dBi at θ₀ for all three. ${cfg.polarization === 'dualLin' || cfg.polarization === 'dualCP' ? 'Dual-polarized: channel counts and power include both ports.' : ''} Dynamic-range gain assumes ADC noise and spurs are uncorrelated across converters.</p></section>`;
+        <p class="note">Same aperture, receive directivity ${fmt(s.rxDirDbi, 2)} dBi at θ₀ for all three${r.metrics.couplingOn ? `; G/T includes ${fmt(-s.rxMismatchDb, 2)} dB active mismatch from coupling` : ''}. ${cfg.polarization === 'dualLin' || cfg.polarization === 'dualCP' ? 'Dual-polarized: channel counts and power include both ports.' : ''} Dynamic-range gain assumes ADC noise and spurs are uncorrelated across converters.</p></section>`;
 
       const cats = ['lna', 'ps', 'rx', 'adc', 'dbf'] as const;
       const names = { lna: 'LNAs', ps: 'Phase shifters / core chips', rx: 'Receivers', adc: 'ADCs', dbf: 'Digital beamformer' };
@@ -80,8 +80,9 @@ export function systemTab(): Tab {
         ['Total PA output', tx.totalRfDbm, 'dBm'],
         ['Radiated power (after losses)', tx.radiatedDbm, 'dBm'],
         [`Transmit directivity${cfg.txTaper ? ' (tapered)' : ' (uniform)'}`, s.txDirDbi, 'dBi'],
+        ...(r.metrics.couplingOn ? [['Active mismatch (coupling)', s.txMismatchDb, 'dB']] : []),
         ['EIRP', tx.eirpDbw, 'dBW'],
-      ].map(([label, value, unit], i) => ({ label: label as string, value: value as number, unit: unit as string, emphasis: i === 4 }));
+      ].map(([label, value, unit]) => ({ label: label as string, value: value as number, unit: unit as string, emphasis: label === 'EIRP' }));
       const cascade = `<section class="card"><header><h3>Receive cascade — ${ARCH_NAME[cur.arch]}</h3></header>
         <table class="data"><thead><tr><th>Stage</th><th>Gain</th><th>NF</th><th>Cum. gain</th><th>Cum. NF</th></tr></thead><tbody>${cur.rx.stages
           .map((st) => `<tr><td>${st.name}</td><td class="num">${fmt(st.gainDb, 1)}</td><td class="num">${fmt(st.nfDb, 1)}</td><td class="num">${fmt(st.cumGainDb, 1)}</td><td class="num">${fmt(st.cumNfDb, 2)}</td></tr>`)

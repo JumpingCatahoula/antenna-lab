@@ -35,6 +35,17 @@ export interface ArrayConfig {
   xpdDb: number; // element cross-pol discrimination at boresight
   elementLossDb: number; // ohmic + mismatch
 
+  // Mutual coupling
+  couplingOn: boolean;
+  selfMatchDb: number; // isolated element |S11| (dB, negative)
+  couplingEdB: number; // |S21| to a neighbour λ/2 away along the E-field (E-plane)
+  couplingHdB: number; // ... across the E-field (H-plane)
+  decayE: number; // |S21| ∝ r^-p beyond λ/2
+  decayH: number;
+  couplingPhaseDeg: number; // extra phase of S21 at λ/2
+  couplingRadiusLam: number; // truncation radius in λ0
+  couplingComp: boolean; // digitally pre-compensate drive weights
+
   // Excitation / taper
   taperMode: 'separable' | 'radial';
   taperX: TaperType;
@@ -144,6 +155,16 @@ export const DEFAULT_CONFIG: ArrayConfig = {
   port: 'A',
   xpdDb: 25,
   elementLossDb: 0.5,
+
+  couplingOn: true,
+  selfMatchDb: -20,
+  couplingEdB: -22,
+  couplingHdB: -20,
+  decayE: 2,
+  decayH: 1,
+  couplingPhaseDeg: 0,
+  couplingRadiusLam: 3,
+  couplingComp: false,
 
   taperMode: 'separable',
   taperX: 'taylor',

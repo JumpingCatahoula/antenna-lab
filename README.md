@@ -20,7 +20,8 @@ npm run build      # static site in dist/
 | Pattern cuts | Scan-plane, orthogonal-through-beam or custom-φ cuts in dBi; band-edge overlays (squint), cross-pol, extra digital beams, element and subarray envelopes |
 | u-v map | Directivity in direction-cosine space; optional invisible space (|u|,|v| ≤ 2) with grating-lobe circles; click to steer |
 | 3-D pattern | Directivity surface over the hemisphere |
-| Scan performance | Directivity, HPBW and peak sidelobe vs scan angle, with grating-lobe regions shaded |
+| Scan performance | Directivity, realized gain (incl. active mismatch), HPBW and peak sidelobe vs scan angle, with grating-lobe regions shaded |
+| Active element | Embedded (active) element patterns of centre, edge and corner elements vs the isolated element; active reflection and mismatch loss vs scan in three planes |
 | Wideband / squint | Beam pointing and loss vs frequency for analog phase shifters, analog TTD, hybrid subarrays and element-level digital; instantaneous bandwidth |
 | System & link | Analog vs hybrid vs digital comparison (NF, G/T, ADC count, data rate, beams, dynamic range, DC power), receive cascade, transmit EIRP, link or radar budget |
 
@@ -30,7 +31,8 @@ Configurations persist in the browser; use **Export/Import** for JSON files and 
 
 - **Pattern:** E(θ,φ) = element(θ,φ) · AF(u,v), AF = Σ wₙ exp(jk(xₙu + yₙv)). Elements sit on rows with constant spacing, so sums use a Horner recurrence per row; u-v grids factor into row terms (O(N·Nu + rows·Nu·Nv)).
 - **Directivity** is absolute: 4π|E|² / ∫|E|² dΩ over the forward hemisphere (ground plane, no back radiation). The 1/cos θ rim singularity of the u-v integral is averaged analytically per sub-cell. Gain = directivity − radiator loss.
-- **Element:** power pattern cos^q θ, with q blended between E- and H-plane exponents by azimuth. Linear ports have a fixed XPD; circular ports are V+H through an ideal 90° hybrid, so CP cross-pol grows off boresight where E- and H-plane patterns differ (Ludwig-3). No mutual coupling or scan blindness.
+- **Mutual coupling** (optional, on by default): first-order scattering-matrix model. |S21| between elements is set at λ/2 in the E-plane and H-plane and falls off as (λ/2r)^p with propagation phase e^{−jk(r−λ/2)} (plus an optional offset), truncated at a radius; S11 is the isolated element match. For port drive a the radiating weights are C·a with C = I + S (Steyskal & Herd), so every pattern, directivity and sweep includes coupling. Active reflection Γ_m = (S·a)_m / a_m gives the active VSWR and mismatch efficiency η = 1 − Σ|b|²/Σ|a|², which reduce realized gain, G/T and EIRP. Embedded element patterns excite one port with the others terminated (one column of C); their gain is the pattern's directivity × embedded efficiency 1 − |S11|² − Σ|S_n1|², which keeps them energy-consistent. Optional digital pre-compensation drives a ≈ C⁻¹w (3-term Neumann series). Not modelled: surface waves / scan blindness, cross-polar coupling between orthogonal ports.
+- **Element:** power pattern cos^q θ, with q blended between E- and H-plane exponents by azimuth. Linear ports have a fixed XPD; circular ports are V+H through an ideal 90° hybrid, so CP cross-pol grows off boresight where E- and H-plane patterns differ (Ludwig-3).
 - **Tapers:** Taylor n̄ (sampled line source), Dolph-Chebyshev (exact discrete weights), cosineⁿ on a pedestal, Hamming; separable x·y or radial.
 - **Steering:** phase shifters are set at f₀ and are flat over frequency (B-bit quantized → squint and quantization lobes); TTD delays scale with frequency (optional LSB). Hybrid: analog control inside each subarray relative to its phase centre, digital TTD or phase across subarrays. Element-level digital: ideal TTD or narrowband phase.
 - **Errors:** seeded Gaussian amplitude (dB) and phase errors, and a random set of failed elements, fixed per element so they do not change with steering.

@@ -34,7 +34,7 @@ export function scanTab(): Tab {
       const grid = document.createElement('div');
       grid.className = 'grid-3';
       host.append(grid);
-      gain = plotCard(grid, 'Directivity vs scan angle');
+      gain = plotCard(grid, 'Directivity & realized gain vs scan angle');
       bw = plotCard(grid, 'Beamwidth vs scan angle');
       sll = plotCard(grid, 'Peak sidelobe vs scan angle');
     },
@@ -50,6 +50,9 @@ export function scanTab(): Tab {
         gain.div,
         [
           { type: 'scatter', mode: 'lines+markers', name: 'Array', x, y: s.dirDbi, line: { color: t.series[SLOT.main], width: 2 }, marker: { size: 5 }, hovertemplate: '%{y:.2f} dBi<extra>Array</extra>' },
+          ...(r.metrics.couplingOn
+            ? [{ type: 'scatter', mode: 'lines+markers', name: 'Realized gain (radiator + active mismatch)', x, y: s.realizedDbi, line: { color: t.series[1], width: 2 }, marker: { size: 5 }, hovertemplate: '%{y:.2f} dBi<extra>Realized gain</extra>' }]
+            : []),
           { type: 'scatter', mode: 'lines', name: 'Broadside × element pattern', x, y: s.idealDbi, line: { color: t.text2, width: 1.5, dash: 'dash' }, hovertemplate: '%{y:.2f} dBi<extra>Element-limited</extra>' },
         ],
         baseLayout({ hovermode: 'x unified', xaxis: xa, yaxis: { title: { text: 'Directivity at θ₀ (dBi)' } }, shapes: [...shapes, now] }),
@@ -68,6 +71,8 @@ export function scanTab(): Tab {
         tracesCsv('theta0_deg', [
           { name: 'directivity_dBi', x, y: s.dirDbi },
           { name: 'element_limited_dBi', x, y: s.idealDbi },
+          { name: 'realized_gain_dBi', x, y: s.realizedDbi },
+          { name: 'active_mismatch_dB', x, y: s.mismatchDb },
           { name: 'hpbw_deg', x, y: s.hpbw },
           { name: 'sll_dB', x, y: s.sllDb },
           { name: 'pointing_error_deg', x, y: s.pointingErr },

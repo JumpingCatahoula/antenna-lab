@@ -2,12 +2,13 @@
  * Orchestrates a full analysis of one configuration. Pure (no DOM) so it runs in the
  * worker and in unit tests.
  */
+import { activeMatch, applyCoupling, buildCoupling, couplingValues, neighbourCouplingDb, precompensate, type ActiveMatch, type CouplingModel } from './coupling';
 import { centralSubarray, excitation, makeErrors, type ElementErrors, type Excitation } from './beamformer';
 import { makeElement, polarizationPorts, type ElementFn } from './element';
 import { buildGeometry, type Geometry } from './geometry';
 import { commBudget, radarBudget, type BudgetLine } from './link';
 import { analyzeCut, gratingLobes, maxScanNoGratingLobe, reciprocalPoints, type CutMetrics, type GratingLobe } from './metrics';
-import { afGrid, afLine, afPoints, linspace, powerGridSize, radiatedPower } from './pattern';
+import { afGrid, afLine, afPoints, couplingTable, latticeGrid, linspace, powerGridSize, radiatedPower } from './pattern';
 import { powerBudget, type PowerResult } from './power';
 import { rxSystem, txSystem, type RxResult, type TxResult } from './rfchain';
 import { computeTaper, taperEfficiency } from './taper';
@@ -20,6 +21,7 @@ export interface Want {
   sphere?: boolean;
   scan?: boolean;
   freq?: boolean;
+  active?: boolean;
 }
 
 export interface Trace {
@@ -56,6 +58,8 @@ export interface SphereResult {
 export interface ScanResult {
   theta0: number[];
   dirDbi: number[];
+  realizedDbi: number[]; // directivity − radiator loss + active mismatch
+  mismatchDb: number[];
   idealDbi: number[];
   hpbw: number[];
   sllDb: number[];
@@ -84,6 +88,8 @@ export interface ArchSummary {
 }
 
 export interface SystemResult {
+  rxMismatchDb: number;
+  txMismatchDb: number;
   rxDirDbi: number;
   rxGainDbi: number;
   txDirDbi: number;
@@ -101,6 +107,7 @@ export interface LayoutResult {
   sub: Int32Array;
   subParity: Uint8Array;
   failed: Uint8Array;
+  activeGammaDb: Float64Array | null;
   subXMm: Float64Array;
   subYMm: Float64Array;
 }
@@ -116,7 +123,13 @@ export interface Metrics {
   dyLambda: number;
   lambdaMm: number;
   dirSteerDbi: number;
-  gainSteerDbi: number;
+  gainSteerDbi: number; // realized: directivity − radiator loss − active mismatch
+  couplingOn: boolean;
+  mismatchDb: number; // 10 log η (≤ 0)
+  maxVswr: number;
+  meanGammaDb: number;
+  neighbourXDb: number;
+  neighbourYDb: number;
   peakDirDbi: number;
   pointingTheta: number;
   pointingErr: number;
@@ -140,6 +153,7 @@ export interface AnalysisResult {
   sphere?: SphereResult;
   scan?: ScanResult;
   freq?: FreqResult;
+  active?: ActiveResult;
   system: SystemResult;
   warnings: string[];
   ms: number;
@@ -155,6 +169,7 @@ interface Ctx {
   el: ElementFn;
   elKey: string;
   f0: number;
+  cm: CouplingModel | null;
 }
 
 function makeCtx(cfg: ArrayConfig): Ctx {
@@ -167,6 +182,7 @@ function makeCtx(cfg: ArrayConfig): Ctx {
     el: makeElement(cfg),
     elKey: [cfg.qE, cfg.qH, cfg.xpdDb, cfg.polarization, cfg.port].join(','),
     f0: cfg.f0GHz * 1e9,
+    cm: buildCoupling(g, cfg),
   };
 }
 
@@ -181,7 +197,21 @@ interface SteerSpec {
   onlySub?: number;
 }
 
+/**
+ * Element weights for one beam. With mutual coupling the result's re/im are the radiating
+ * weights C·a, and `drive` holds the port excitation a (pre-compensated if enabled).
+ */
 function weights(c: Ctx, s: SteerSpec): Excitation {
+  const exc = commanded(c, s);
+  if (!c.cm) return exc;
+  const drive = c.cfg.couplingComp ? precompensate(c.cm, exc, s.fHz) : { re: exc.re, im: exc.im };
+  const eff = applyCoupling(c.cm, drive, s.fHz);
+  return { ...exc, re: eff.re, im: eff.im, drive };
+}
+
+const driveOf = (w: Excitation): Complex => w.drive ?? w;
+
+function commanded(c: Ctx, s: SteerSpec): Excitation {
   const cfg = s.ideal ? { ...c.cfg, architecture: 'digital' as const, digSteer: 'ttd' as const } : c.cfg;
   return excitation(c.g, cfg, {
     fHz: s.fHz,
@@ -308,6 +338,10 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
   };
 
   const dirSteer = db10((4 * Math.PI * coAt(c, wRx, k, theta0, phi0)) / P);
+  const match: ActiveMatch | null = c.cm ? activeMatch(c.cm, driveOf(wRx), f) : null;
+  const mismatchDb = match ? db10(match.eta) : 0;
+  const nbc = neighbourCouplingDb(cfg, f);
+  if (match && match.maxVswr > 3) warnings.push(`Active VSWR reaches ${match.maxVswr.toFixed(1)}:1 at this scan (mismatch loss ${(-mismatchDb).toFixed(2)} dB).`);
   // cross-pol at the beam peak, relative to co-pol
   const eAtBeam = c.el(theta0 * DEG, phi0 * DEG);
   const crossPolDb = eAtBeam.co > 0 ? 20 * Math.log10(Math.max(eAtBeam.cross, 1e-12) / eAtBeam.co) : -Infinity;
@@ -335,7 +369,13 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
     dyLambda: g.dy / lam,
     lambdaMm: lam * 1000,
     dirSteerDbi: dirSteer,
-    gainSteerDbi: dirSteer - cfg.elementLossDb,
+    gainSteerDbi: dirSteer - cfg.elementLossDb + mismatchDb,
+    couplingOn: Boolean(c.cm),
+    mismatchDb,
+    maxVswr: match ? match.maxVswr : 1,
+    meanGammaDb: match ? match.meanGammaDb : -Infinity,
+    neighbourXDb: nbc.xDb,
+    neighbourYDb: nbc.yDb,
     peakDirDbi: Math.max(mScan.peakDb, mOrtho.peakDb),
     pointingTheta: mScan.peakTheta,
     pointingErr: mScan.peakTheta - theta0,
@@ -362,6 +402,7 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
     sub: g.sub,
     subParity: Uint8Array.from(g.col, (col, i) => (Math.floor(col / Math.max(1, Math.round(cfg.subX))) + Math.floor(g.row[i] / Math.max(1, Math.round(cfg.subY)))) % 2),
     failed: c.errors.failed,
+    activeGammaDb: match ? match.gammaDb : null,
     subXMm: Float64Array.from(g.subX, (v) => v * 1000),
     subYMm: Float64Array.from(g.subY, (v) => v * 1000),
   };
@@ -370,7 +411,7 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
     metrics,
     layout,
     primary,
-    system: systemAnalysis(c, wRx, P, k, dirSteer),
+    system: systemAnalysis(c, wRx, k, dirSteer, mismatchDb),
     warnings,
     ms: 0,
   };
@@ -380,6 +421,7 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
   if (want.sphere) res.sphere = sphereAnalysis(c, wRx, P, k);
   if (want.scan) res.scan = scanAnalysis(c, f);
   if (want.freq) res.freq = freqAnalysis(c);
+  if (want.active) res.active = activeAnalysis(c, f);
   res.ms = performance.now() - t0;
   return res;
 }
@@ -507,7 +549,7 @@ function scanAnalysis(c: Ctx, f: number): ScanResult {
   const k = (2 * Math.PI * f) / C0;
   const lam = C0 / f;
   const M = Math.min(241, powerGridSize(g, k));
-  const out: ScanResult = { theta0: [], dirDbi: [], idealDbi: [], hpbw: [], sllDb: [], pointingErr: [], gratingLobe: [] };
+  const out: ScanResult = { theta0: [], dirDbi: [], realizedDbi: [], mismatchDb: [], idealDbi: [], hpbw: [], sllDb: [], pointingErr: [], gratingLobe: [] };
   const step = Math.min(0.25, Math.max(0.02, hpbwEstimateDeg(c, f) / 10));
   let d0 = NaN;
   for (let th = 0; th <= 80 + 1e-9; th += 2.5) {
@@ -521,6 +563,9 @@ function scanAnalysis(c: Ctx, f: number): ScanResult {
     const e = c.el(th * DEG, cfg.phi0 * DEG);
     out.theta0.push(th);
     out.dirDbi.push(d);
+    const mm = c.cm ? db10(activeMatch(c.cm, driveOf(w), f).eta) : 0;
+    out.mismatchDb.push(mm);
+    out.realizedDbi.push(d - cfg.elementLossDb + mm);
     out.idealDbi.push(d0 + 20 * Math.log10(Math.max(e.co, 1e-9)) - 20 * Math.log10(Math.max(c.el(0, 0).co, 1e-9)));
     out.hpbw.push(m.hpbw);
     out.sllDb.push(m.sllDb);
@@ -603,7 +648,7 @@ function freqAnalysis(c: Ctx): FreqResult {
   return { fGHz: fs.map((v) => v / 1e9), ideal, modes: out };
 }
 
-function systemAnalysis(c: Ctx, wRx: Excitation, _P: number, k: number, rxDirDbi: number): SystemResult {
+function systemAnalysis(c: Ctx, wRx: Excitation, k: number, rxDirDbi: number, rxMismatchDb: number): SystemResult {
   const { cfg, g } = c;
   // Transmit: uniform drive unless the taper is applied on Tx
   let wTx: Excitation = wRx;
@@ -614,13 +659,23 @@ function systemAnalysis(c: Ctx, wRx: Excitation, _P: number, k: number, rxDirDbi
     const Pt = radiatedPower(g, wTx, c.el, c.elKey, k);
     txDir = db10((4 * Math.PI * coAt(c, wTx, k, cfg.theta0, cfg.phi0)) / Pt);
   }
+  // PA drive: incident waves, scaled so the strongest PA runs at the set back-off
+  const dTx = driveOf(wTx);
   let sumA2 = 0;
-  const ampTx = wTx.amp;
-  for (let i = 0; i < ampTx.length; i++) sumA2 += ampTx[i] ** 2;
-  const tx = txSystem(cfg, sumA2, txDir);
+  let maxA2 = 0;
+  for (let i = 0; i < g.n; i++) {
+    const p = dTx.re[i] ** 2 + dTx.im[i] ** 2;
+    sumA2 += p;
+    maxA2 = Math.max(maxA2, p);
+  }
+  if (maxA2 > 0) sumA2 /= maxA2;
+  const txMismatchDb = c.cm ? db10(activeMatch(c.cm, dTx, cfg.fGHz * 1e9).eta) : 0;
+  const tx = txSystem(cfg, sumA2, txDir + txMismatchDb);
+  // receive: active mismatch reduces the effective aperture
+  const rxEff = rxDirDbi + rxMismatchDb;
   const archs: ArchSummary[] = (['analog', 'subarray', 'digital'] as const).map((arch) => ({
     arch,
-    rx: rxSystem(cfg, arch, rxDirDbi, g.n, g.nSub),
+    rx: rxSystem(cfg, arch, rxEff, g.n, g.nSub),
     power: powerBudget(cfg, arch, g.n, g.nSub),
   }));
   const cur = archs.find((a) => a.arch === cfg.architecture)!;
@@ -629,10 +684,129 @@ function systemAnalysis(c: Ctx, wRx: Excitation, _P: number, k: number, rxDirDbi
     const b = commBudget(cfg, cur.rx.gtDbK, tx.eirpDbw);
     link = { mode: 'comm', receive: b.receive, transmit: b.transmit, fsplDb: b.fsplDb };
   } else {
-    const b = radarBudget(cfg, tx.eirpDbw, rxDirDbi, cur.rx.tsysK);
+    const b = radarBudget(cfg, tx.eirpDbw, rxEff, cur.rx.tsysK);
     link = { mode: 'radar', radar: b.lines };
   }
-  return { rxDirDbi, rxGainDbi: rxDirDbi - cfg.elementLossDb, txDirDbi: txDir, tx, archs, link };
+  return { rxMismatchDb, txMismatchDb, rxDirDbi, rxGainDbi: rxDirDbi - cfg.elementLossDb + rxMismatchDb, txDirDbi: txDir, tx, archs, link };
+}
+
+export interface ActiveCut {
+  phi: number;
+  theta: Float64Array;
+  isolated: Float64Array; // isolated element gain (dBi, co-pol)
+  centre: Float64Array; // embedded (active) element gain, dBi
+  edge: Float64Array;
+  corner: Float64Array;
+}
+
+export interface ActiveScan {
+  phi: number;
+  theta0: number[];
+  centreGammaDb: number[];
+  worstGammaDb: number[];
+  mismatchDb: number[];
+}
+
+export interface ActiveResult {
+  on: boolean;
+  cuts: ActiveCut[];
+  scans: ActiveScan[];
+  elements: { centre: number; edge: number; corner: number };
+  positionsMm: { centre: [number, number]; edge: [number, number]; corner: [number, number] };
+  neighbourXDb: number;
+  neighbourYDb: number;
+  selfDb: number;
+}
+
+/** Embedded element patterns and active reflection vs scan. */
+function activeAnalysis(c: Ctx, f: number): ActiveResult {
+  const { cfg, g } = c;
+  const k = (2 * Math.PI * f) / C0;
+  // representative elements: centre, middle of the left edge, lower-left corner
+  let centre = 0;
+  let edge = 0;
+  let corner = 0;
+  let bc = Infinity;
+  let be = Infinity;
+  let bk = Infinity;
+  let xMin = Infinity;
+  for (let i = 0; i < g.n; i++) xMin = Math.min(xMin, g.x[i]);
+  for (let i = 0; i < g.n; i++) {
+    const dc = Math.hypot(g.x[i], g.y[i]);
+    if (dc < bc) [bc, centre] = [dc, i];
+    const de = Math.abs(g.x[i] - xMin) * 1e3 + Math.abs(g.y[i]);
+    if (de < be) [be, edge] = [de, i];
+    const dk = g.x[i] / g.halfX + g.y[i] / g.halfY;
+    if (dk < bk) [bk, corner] = [dk, i];
+  }
+  const unit = (m: number): Excitation => {
+    const re = new Float64Array(g.n);
+    const im = new Float64Array(g.n);
+    re[m] = 1;
+    if (!c.cm) return { re, im, amp: re, phase: im };
+    const eff = applyCoupling(c.cm, { re, im }, f);
+    return { re: eff.re, im: eff.im, amp: re, phase: im };
+  };
+  const lg = latticeGrid(g);
+  const pIso = couplingTable(lg, c.el, c.elKey, k, powerGridSize(g, k)).C[0]; // ∫|e|² dΩ
+  const s0 = c.cm ? 10 ** (cfg.selfMatchDb / 20) : 0;
+  const isoEffDb = db10(Math.max(1e-6, 1 - s0 * s0));
+  // Embedded efficiency of element m: power not reflected and not absorbed in the other ports' loads
+  const sv = c.cm ? couplingValues(c.cm, f) : null;
+  const embedded = (m: number) => {
+    const w = unit(m);
+    let lost = s0 * s0;
+    if (c.cm && sv) for (let o = 0; o < c.cm.nOff; o++) if (c.cm.nb[m * c.cm.nOff + o] >= 0) lost += sv.re[o] ** 2 + sv.im[o] ** 2;
+    return { w, P: radiatedPower(g, w, c.el, c.elKey, k), effDb: db10(Math.max(1e-6, 1 - lost)) };
+  };
+  const emb3 = { centre: embedded(centre), edge: embedded(edge), corner: embedded(corner) };
+  const n = 721;
+  const cuts: ActiveCut[] = [0, 90].map((phi) => {
+    const pts = cutPoints('phi', phi, 0, 180 / (n - 1));
+    const e2 = new Float64Array(pts.x.length);
+    const iso = new Float64Array(pts.x.length);
+    for (let i = 0; i < iso.length; i++) {
+      const t = pts.x[i];
+      const e = c.el(Math.abs(t) * DEG, (phi + (t < 0 ? 180 : 0)) * DEG);
+      e2[i] = e.co * e.co;
+      iso[i] = db10(Math.max((4 * Math.PI * e2[i]) / pIso, 1e-30)) + isoEffDb;
+    }
+    // realized embedded gain = directivity of the embedded pattern × embedded efficiency
+    const emb = (x: { w: Excitation; P: number; effDb: number }) => {
+      const af = afLine(g, x.w, k, 0, 0, pts.line.du, pts.line.dv, pts.line.ts);
+      return Float64Array.from(e2, (v, i) => db10(Math.max((4 * Math.PI * v * (af.re[i] ** 2 + af.im[i] ** 2)) / x.P, 1e-30)) + x.effDb);
+    };
+    return { phi, theta: pts.x, isolated: iso, centre: emb(emb3.centre), edge: emb(emb3.edge), corner: emb(emb3.corner) };
+  });
+  const scans: ActiveScan[] = [];
+  if (c.cm) {
+    for (const phi of [0, 45, 90]) {
+      const sc: ActiveScan = { phi, theta0: [], centreGammaDb: [], worstGammaDb: [], mismatchDb: [] };
+      for (let th = 0; th <= 80 + 1e-9; th += 2) {
+        const w = weights(c, { fHz: f, theta0: th, phi0: phi });
+        const am = activeMatch(c.cm, driveOf(w), f);
+        let worst = -Infinity;
+        for (const v of am.gammaDb) if (v > worst) worst = v;
+        sc.theta0.push(th);
+        sc.centreGammaDb.push(am.gammaDb[centre]);
+        sc.worstGammaDb.push(worst);
+        sc.mismatchDb.push(db10(am.eta));
+      }
+      scans.push(sc);
+    }
+  }
+  const nbc = neighbourCouplingDb(cfg, f);
+  const mm = (i: number): [number, number] => [g.x[i] * 1000, g.y[i] * 1000];
+  return {
+    on: Boolean(c.cm),
+    cuts,
+    scans,
+    elements: { centre, edge, corner },
+    positionsMm: { centre: mm(centre), edge: mm(edge), corner: mm(corner) },
+    neighbourXDb: nbc.xDb,
+    neighbourYDb: nbc.yDb,
+    selfDb: cfg.selfMatchDb,
+  };
 }
 
 export { polarizationPorts };

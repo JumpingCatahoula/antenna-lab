@@ -3,7 +3,7 @@ import type { ArrayConfig } from '../../engine/types';
 import { baseLayout, draw, fmt, plotCard, theme } from '../plot';
 import type { Tab } from './types';
 
-type ColorBy = 'amp' | 'phase' | 'sub';
+type ColorBy = 'amp' | 'phase' | 'sub' | 'gamma';
 
 export function layoutTab(): Tab {
   let card: ReturnType<typeof plotCard>;
@@ -44,6 +44,12 @@ export function layoutTab(): Tab {
       cbTitle = 'Phase (deg)';
       cmin = -180;
       cmax = 180;
+    } else if (colorBy === 'gamma' && L.activeGammaDb) {
+      color = pick(L.activeGammaDb, ok);
+      colorscale = t.seq.map(([p, c]) => [p, c]);
+      cbTitle = 'Active |Γ| (dB)';
+      cmin = Math.floor(Math.min(...color.filter(Number.isFinite)));
+      cmax = Math.max(cmin + 1, Math.ceil(Math.max(...color.filter(Number.isFinite))));
     } else {
       color = pick(L.subParity, ok);
       colorscale = [
@@ -56,7 +62,15 @@ export function layoutTab(): Tab {
       cmin = 0;
       cmax = 1;
     }
-    const hover = ok.map((i) => `x ${L.xMm[i].toFixed(1)} mm, y ${L.yMm[i].toFixed(1)} mm<br>amp ${L.ampDb[i].toFixed(2)} dB<br>phase ${L.phaseDeg[i].toFixed(1)}°<br>subarray ${L.sub[i] + 1}`);
+    const vswr = (g: number) => {
+      const m = Math.min(0.999, 10 ** (g / 20));
+      return (1 + m) / (1 - m);
+    };
+    const hover = ok.map(
+      (i) =>
+        `x ${L.xMm[i].toFixed(1)} mm, y ${L.yMm[i].toFixed(1)} mm<br>amp ${L.ampDb[i].toFixed(2)} dB<br>phase ${L.phaseDeg[i].toFixed(1)}°<br>subarray ${L.sub[i] + 1}` +
+        (L.activeGammaDb ? `<br>active |Γ| ${L.activeGammaDb[i].toFixed(1)} dB (VSWR ${vswr(L.activeGammaDb[i]).toFixed(2)})` : ''),
+    );
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const data: any[] = [
       {
@@ -130,8 +144,8 @@ export function layoutTab(): Tab {
     ];
     stats.innerHTML = `<dl>${lines.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>`;
     card.setCsv(() => [
-      ['x_mm', 'y_mm', 'amplitude_dB', 'phase_deg', 'subarray', 'failed'],
-      ...Array.from({ length: n }, (_, i) => [L.xMm[i], L.yMm[i], L.ampDb[i], L.phaseDeg[i], L.sub[i] + 1, L.failed[i]]),
+      ['x_mm', 'y_mm', 'amplitude_dB', 'phase_deg', 'subarray', 'failed', 'active_gamma_dB'],
+      ...Array.from({ length: n }, (_, i) => [L.xMm[i], L.yMm[i], L.ampDb[i], L.phaseDeg[i], L.sub[i] + 1, L.failed[i], L.activeGammaDb ? L.activeGammaDb[i] : NaN]),
     ]);
   };
 
@@ -154,6 +168,7 @@ export function layoutTab(): Tab {
         ['amp', 'Colour: amplitude'],
         ['phase', 'Colour: commanded phase'],
         ['sub', 'Colour: subarray'],
+        ['gamma', 'Colour: active |Γ| (coupling)'],
       ])
         sel.add(new Option(t, v));
       sel.addEventListener('change', () => {

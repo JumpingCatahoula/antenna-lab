@@ -5,6 +5,7 @@ import { download, fmt, isDark } from './ui/plot';
 import { PRESETS } from './ui/presets';
 import { buildSidebar } from './ui/sidebar';
 import { normalize, Store } from './ui/store';
+import { activeTab } from './ui/tabs/active';
 import { cutsTab } from './ui/tabs/cuts';
 import { hardwareTab } from './ui/tabs/hardware';
 import { layoutTab } from './ui/tabs/layout';
@@ -121,7 +122,7 @@ animBtn.addEventListener('click', () => {
 });
 
 /* ---------- tabs ---------- */
-const tabs: Tab[] = [layoutTab(), hardwareTab(), cutsTab(), uvTab(), pattern3dTab(), scanTab(), bandwidthTab(), systemTab()];
+const tabs: Tab[] = [layoutTab(), hardwareTab(), cutsTab(), uvTab(), pattern3dTab(), scanTab(), activeTab(), bandwidthTab(), systemTab()];
 const nav = $('#tabs');
 const panels = $('#panels');
 let active = localStorage.getItem('antenna-lab-tab') ?? 'cuts';
@@ -200,7 +201,7 @@ function renderMetrics(r: AnalysisResult, cfg: ArrayConfig) {
   const m = r.metrics;
   const cur = r.system.archs.find((a) => a.arch === cfg.architecture)!;
   const items: [string, string, string?][] = [
-    ['Directivity @ θ₀', `${fmt(m.dirSteerDbi, 2)} dBi`, `gain ${fmt(m.gainSteerDbi, 2)} dBi`],
+    ['Directivity @ θ₀', `${fmt(m.dirSteerDbi, 2)} dBi`, `realized gain ${fmt(m.gainSteerDbi, 2)} dBi`],
     ['Beamwidth', `${fmt(m.hpbwScan, 2)}° × ${fmt(m.hpbwOrtho, 2)}°`, 'scan plane × orthogonal'],
     ['Peak sidelobe', `${fmt(Math.max(m.sllScan, m.sllOrtho), 1)} dB`, 'principal cuts'],
     ['Pointing', `${fmt(m.pointingTheta, 2)}°`, `error ${m.pointingErr >= 0 ? '+' : ''}${fmt(m.pointingErr, 2)}°`],
@@ -208,6 +209,7 @@ function renderMetrics(r: AnalysisResult, cfg: ArrayConfig) {
     ['EIRP', `${fmt(r.system.tx.eirpDbw, 1)} dBW`, `${fmt(r.system.tx.totalRfDbm - 30, 1)} dBW RF`],
     ['Elements', m.nElements.toLocaleString(), `${fmt(m.dxLambda, 2)} λ × ${fmt(m.dyLambda, 2)} λ at f`],
   ];
+  if (m.couplingOn) items.splice(4, 0, ['Active match', `VSWR ≤ ${fmt(m.maxVswr, 2)}:1`, `mismatch loss ${fmt(-m.mismatchDb, 2)} dB`]);
   $('#metrics').innerHTML = items.map(([a, b, c]) => `<div class="metric"><span class="label">${a}</span><span class="value">${b}</span>${c ? `<span class="sub">${c}</span>` : ''}</div>`).join('');
   const w = $('#warnings');
   w.innerHTML = r.warnings.map((x) => `<div class="warning" role="status"><span class="icon" aria-hidden="true">⚠</span><span class="sr">Warning:</span> ${x}</div>`).join('');

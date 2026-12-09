@@ -1,5 +1,6 @@
 import type { ArrayConfig } from '../engine/types';
 import { gridCounts } from '../engine/geometry';
+import { neighbourCouplingDb } from '../engine/coupling';
 
 type Key = keyof ArrayConfig;
 
@@ -87,6 +88,29 @@ export const GROUPS: Group[] = [
       { key: 'qH', label: 'H-plane cosᵠ exponent', type: 'number', min: 0, max: 10, step: 0.1 },
       { key: 'xpdDb', label: 'Element XPD', type: 'number', unit: 'dB', min: 0, max: 60, step: 1 },
       { key: 'elementLossDb', label: 'Radiator loss', type: 'number', unit: 'dB', min: 0, max: 10, step: 0.1 },
+    ],
+  },
+  {
+    id: 'coupling',
+    title: 'Mutual coupling',
+    fields: [
+      {
+        key: 'couplingOn', label: 'Model mutual coupling', type: 'bool',
+        help: 'First-order scattering-matrix model: radiating weights C·a with C = I + S, active reflection Γ = (S·a)/a',
+        hint: (c) => {
+          if (!c.couplingOn) return 'off: elements radiate their isolated patterns';
+          const n = neighbourCouplingDb(c, c.f0GHz * 1e9);
+          return `nearest neighbours at f₀: ${n.xDb.toFixed(1)} dB along x, ${n.yDb.toFixed(1)} dB along y`;
+        },
+      },
+      { key: 'selfMatchDb', label: 'Isolated element |S11|', type: 'number', unit: 'dB', max: 0, step: 1, show: (c) => c.couplingOn },
+      { key: 'couplingEdB', label: 'E-plane |S21| at λ/2', type: 'number', unit: 'dB', max: 0, step: 1, show: (c) => c.couplingOn, help: 'Neighbour separated along the E-field' },
+      { key: 'couplingHdB', label: 'H-plane |S21| at λ/2', type: 'number', unit: 'dB', max: 0, step: 1, show: (c) => c.couplingOn, help: 'Neighbour separated across the E-field' },
+      { key: 'decayE', label: 'E-plane decay exponent', type: 'number', min: 0, max: 4, step: 0.1, show: (c) => c.couplingOn, help: '|S21| ∝ (λ/2r)^p; dipoles ≈ 2 collinear' },
+      { key: 'decayH', label: 'H-plane decay exponent', type: 'number', min: 0, max: 4, step: 0.1, show: (c) => c.couplingOn, help: 'dipoles ≈ 1 side by side' },
+      { key: 'couplingPhaseDeg', label: 'S21 phase at λ/2', type: 'number', unit: '°', min: -180, max: 180, step: 5, show: (c) => c.couplingOn, help: 'Added to the propagation phase −k(r − λ/2)' },
+      { key: 'couplingRadiusLam', label: 'Coupling radius', type: 'number', unit: 'λ₀', min: 0.3, max: 10, step: 0.5, show: (c) => c.couplingOn },
+      { key: 'couplingComp', label: 'Pre-compensate drive (C⁻¹)', type: 'bool', show: (c) => c.couplingOn, help: 'Needs full amplitude and phase control per element, e.g. element-level digital beamforming' },
     ],
   },
   {

@@ -31,6 +31,7 @@ function cfgOf(p: Partial<ArrayConfig>): ArrayConfig {
     theta0: 0,
     phi0: 0,
     elementLossDb: 0,
+    couplingOn: false,
     ...p,
   };
 }

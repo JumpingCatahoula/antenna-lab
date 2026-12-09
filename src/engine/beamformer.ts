@@ -81,6 +81,8 @@ export interface SteerOptions {
 export interface Excitation extends Complex {
   amp: Float64Array;
   phase: Float64Array; // commanded phase incl. errors, rad
+  /** Port drive (incident waves) when it differs from re/im, e.g. with mutual coupling. */
+  drive?: Complex;
 }
 
 /** Complex excitation of every element for one beam at one frequency. */
