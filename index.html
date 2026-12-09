@@ -15,6 +15,7 @@
       <input id="cfg-name" class="cfg-name" aria-label="Configuration name" />
       <div class="actions">
         <select id="preset" aria-label="Load preset"></select>
+        <button id="to-inputs" class="ghost">Inputs ↓</button>
         <button id="import" class="ghost">Import</button>
         <button id="export" class="ghost">Export</button>
         <button id="reset" class="ghost">Reset</button>
@@ -24,10 +25,6 @@
     </header>
 
     <div class="shell">
-      <aside class="sidebar">
-        <div id="sidebar-body"></div>
-      </aside>
-
       <main class="main">
         <section class="opbar card">
           <div class="op" data-op="f0GHz">
@@ -61,6 +58,8 @@
 
         <nav id="tabs" class="tabs" role="tablist"></nav>
         <div id="panels"></div>
+
+        <section id="inputs" class="inputs-area" aria-label="Inputs"></section>
       </main>
     </div>
     <script type="module" src="/src/main.ts"></script>

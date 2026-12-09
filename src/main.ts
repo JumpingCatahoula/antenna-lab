@@ -3,7 +3,7 @@ import type { AnalysisResult, Want } from './engine/analysis';
 import type { ArrayConfig } from './engine/types';
 import { download, fmt, isDark } from './ui/plot';
 import { PRESETS } from './ui/presets';
-import { buildSidebar } from './ui/sidebar';
+import { buildInputCards } from './ui/inputs';
 import { normalize, Store } from './ui/store';
 import { activeTab } from './ui/tabs/active';
 import { cutsTab } from './ui/tabs/cuts';
@@ -53,7 +53,8 @@ $('#theme').addEventListener('click', () => {
 const nameIn = $<HTMLInputElement>('#cfg-name');
 nameIn.addEventListener('input', () => store.set({ name: nameIn.value }));
 
-buildSidebar($('#sidebar-body'), store);
+buildInputCards($('#inputs'), store);
+$('#to-inputs').addEventListener('click', () => $('#inputs').scrollIntoView({ behavior: 'smooth', block: 'start' }));
 
 /* ---------- operating point ---------- */
 interface Op {

@@ -37,7 +37,7 @@ export function activeTab(): Tab {
       const fmtPos = (p: [number, number]) => `(${p[0].toFixed(0)}, ${p[1].toFixed(0)}) mm`;
       info.innerHTML = a.on
         ? `<p class="note">Each element is excited alone with all other ports terminated. Coupled currents on its neighbours re-radiate, so the <strong>embedded (active) element pattern</strong> differs from the isolated one and varies across the aperture: an edge or corner element sees an asymmetric environment. Gains are realized: the embedded pattern's directivity × its embedded efficiency 1 − |S11|² − Σ|S<sub>n1</sub>|² (power reflected or absorbed in the neighbours' loads), with |S11| ${fmt(a.selfDb, 0)} dB. Nearest-neighbour coupling at ${cfg.fGHz} GHz: ${fmt(a.neighbourXDb, 1)} dB along x, ${fmt(a.neighbourYDb, 1)} dB along y.</p>`
-        : `<p class="note"><strong>Mutual coupling is off</strong> — every element radiates its isolated pattern, so the embedded patterns below coincide. Turn on <em>Mutual coupling</em> in the sidebar to see active element patterns and active reflection.</p>`;
+        : `<p class="note"><strong>Mutual coupling is off</strong> — every element radiates its isolated pattern, so the embedded patterns below coincide. Turn on <em>Mutual coupling</em> in the Inputs area to see active element patterns and active reflection.</p>`;
       const names = {
         isolated: 'Isolated element',
         centre: `Centre element ${fmtPos(a.positionsMm.centre)}`,

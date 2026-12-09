@@ -45,4 +45,4 @@ Configurations persist in the browser; use **Export/Import** for JSON files and 
 
 - `src/engine/` – pure TypeScript physics (geometry, taper, element, beamformer, pattern, metrics, rfchain, power, link, analysis). No DOM; unit-tested in `tests/engine/`.
 - `src/worker/` – runs `analyze()` off the main thread; the UI keeps only the latest request.
-- `src/ui/` – schema-driven sidebar, store (localStorage), presets, Plotly helpers and one module per tab.
+- `src/ui/` – schema-driven input cards (draggable, collapsible, double-width; layout saved in localStorage; each parameter has a definition in `descriptions.ts` shown at the bottom of its card), store (localStorage), presets, Plotly helpers and one module per tab.

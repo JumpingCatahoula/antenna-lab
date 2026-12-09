@@ -1,5 +1,5 @@
 import type { ArrayConfig } from '../engine/types';
-import { GROUPS, type Field } from './schema';
+import type { Field } from './schema';
 import type { Store } from './store';
 
 export interface FieldView {
@@ -13,6 +13,7 @@ let uid = 0;
 export function renderField(f: Field, store: Store, compact = false): FieldView {
   const row = document.createElement('div');
   row.className = compact ? 'field compact' : 'field';
+  row.dataset.key = f.key;
   const id = `f-${f.key}-${uid++}`;
   const label = document.createElement('label');
   label.htmlFor = id;
@@ -78,25 +79,4 @@ export function renderField(f: Field, store: Store, compact = false): FieldView 
       if (f.hint) hint.textContent = f.hint(cfg);
     },
   };
-}
-
-export function buildSidebar(host: HTMLElement, store: Store) {
-  const views: FieldView[] = [];
-  for (const g of GROUPS) {
-    const det = document.createElement('details');
-    det.open = Boolean(g.open);
-    det.className = 'group';
-    const sum = document.createElement('summary');
-    sum.textContent = g.title;
-    det.append(sum);
-    for (const f of g.fields) {
-      const v = renderField(f, store);
-      views.push(v);
-      det.append(v.el);
-    }
-    host.append(det);
-  }
-  const sync = (cfg: ArrayConfig) => views.forEach((v) => v.sync(cfg));
-  sync(store.cfg);
-  store.subscribe(sync);
 }

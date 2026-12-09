@@ -1,9 +1,9 @@
 import type { ArrayConfig } from '../../engine/types';
 import { VIEW_FIELDS } from '../schema';
-import { renderField, type FieldView } from '../sidebar';
+import { renderField, type FieldView } from '../fields';
 import type { Store } from '../store';
 
-/** A row of inline view controls above a chart (same renderer as the sidebar). */
+/** A row of inline view controls above a chart (same renderer as the input cards). */
 export function controlBar(host: HTMLElement, store: Store, keys: string[]) {
   const bar = document.createElement('div');
   bar.className = 'view-controls';

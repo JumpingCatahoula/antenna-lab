@@ -223,7 +223,7 @@ export const GROUPS: Group[] = [
   },
 ];
 
-/** View controls shown inside tabs (same renderer as the sidebar). */
+/** View controls shown inside tabs (same renderer as the input cards). */
 export const VIEW_FIELDS: Record<string, Field> = {
   cutPlane: { key: 'cutPlane', label: 'Cut', type: 'select', options: [['scan', 'Scan plane (φ = φ₀)'], ['ortho', 'Orthogonal through beam'], ['custom', 'Custom φ']] },
   cutPhiCustom: { key: 'cutPhiCustom', label: 'φ', type: 'number', unit: '°', min: -180, max: 180, step: 5, show: (c) => c.cutPlane === 'custom' },
