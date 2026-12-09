@@ -64,6 +64,16 @@ const CONFIG = {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export function draw(div: HTMLElement, data: any[], layout: any) {
   Plotly.react(div, data, layout, CONFIG);
+  // legend clicks also ask for a definition (Plotly still toggles the trace)
+  const d = div as HTMLElement & { on?: (ev: string, fn: (e: any) => boolean | void) => void; __descHooked?: boolean };
+  if (!d.__descHooked && d.on) {
+    d.__descHooked = true;
+    d.on('plotly_legendclick', (e: any) => {
+      const name = e?.data?.[e.curveNumber]?.name;
+      if (name) div.dispatchEvent(new CustomEvent('describe-label', { bubbles: true, detail: { label: `Legend: ${name}`, title: name } }));
+      return true;
+    });
+  }
 }
 
 /** Create a titled plot card with a CSV export button. */

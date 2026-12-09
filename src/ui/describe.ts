@@ -154,7 +154,13 @@ export function attachDescriptions(sources: HTMLElement | HTMLElement[], bar: HT
       for (const s of list) obs.observe(s, { childList: true, subtree: true });
     });
   });
+  const onLabel = (ev: Event) => {
+    const { label, title } = (ev as CustomEvent<{ label: string; title: string }>).detail;
+    const text = lookupGlossary(label) ?? lookupGlossary(title);
+    if (text) select({ id: `label:${label}`, title, text });
+  };
   for (const s of list) {
+    s.addEventListener('describe-label', onLabel);
     s.addEventListener('pointerdown', pick);
     s.addEventListener('focusin', pick);
     obs.observe(s, { childList: true, subtree: true });
