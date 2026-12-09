@@ -6,6 +6,7 @@ import { PRESETS } from './ui/presets';
 import { buildSidebar } from './ui/sidebar';
 import { normalize, Store } from './ui/store';
 import { cutsTab } from './ui/tabs/cuts';
+import { hardwareTab } from './ui/tabs/hardware';
 import { layoutTab } from './ui/tabs/layout';
 import { pattern3dTab } from './ui/tabs/pattern3d';
 import { bandwidthTab, scanTab } from './ui/tabs/scan';
@@ -120,7 +121,7 @@ animBtn.addEventListener('click', () => {
 });
 
 /* ---------- tabs ---------- */
-const tabs: Tab[] = [layoutTab(), cutsTab(), uvTab(), pattern3dTab(), scanTab(), bandwidthTab(), systemTab()];
+const tabs: Tab[] = [layoutTab(), hardwareTab(), cutsTab(), uvTab(), pattern3dTab(), scanTab(), bandwidthTab(), systemTab()];
 const nav = $('#tabs');
 const panels = $('#panels');
 let active = localStorage.getItem('antenna-lab-tab') ?? 'cuts';

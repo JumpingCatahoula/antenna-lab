@@ -16,6 +16,7 @@ npm run build      # static site in dist/
 | Tab | Shows |
 |---|---|
 | Layout | Element positions coloured by amplitude, commanded phase, or subarray; failed elements; array summary |
+| Hardware 3-D | Exploded physical model: radiating board and patches with polarization feeds, per-element core chips, receivers/ADCs at the point of digitization, digital beamformer, and the beam direction |
 | Pattern cuts | Scan-plane, orthogonal-through-beam or custom-φ cuts in dBi; band-edge overlays (squint), cross-pol, extra digital beams, element and subarray envelopes |
 | u-v map | Directivity in direction-cosine space; optional invisible space (|u|,|v| ≤ 2) with grating-lobe circles; click to steer |
 | 3-D pattern | Directivity surface over the hemisphere |

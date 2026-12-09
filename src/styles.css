@@ -523,3 +523,12 @@ table.data tr.current td {
     grid-template-columns: 1fr;
   }
 }
+
+.inline-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}

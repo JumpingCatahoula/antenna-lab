@@ -1,6 +1,6 @@
 import { DEFAULT_CONFIG, type ArrayConfig } from '../engine/types';
 
-const lam = (fGHz: number) => 299.792458 / fGHz; // mm
+const lam = (fGHz: number) => Math.round((299.792458 / fGHz) * 100) / 100; // mm, rounded for display
 
 export const PRESETS: ArrayConfig[] = [
   { ...DEFAULT_CONFIG },
