@@ -164,6 +164,7 @@ export function layoutTab(): Tab {
       const sel = document.createElement('select');
       sel.className = 'inline-select';
       sel.setAttribute('aria-label', 'Colour elements by');
+      sel.dataset.desc = 'Colour elements by';
       for (const [v, t] of [
         ['amp', 'Colour: amplitude'],
         ['phase', 'Colour: commanded phase'],

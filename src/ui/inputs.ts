@@ -1,5 +1,5 @@
 import type { ArrayConfig } from '../engine/types';
-import { DESCRIPTIONS } from './descriptions';
+import { attachDescriptions } from './describe';
 import { renderField, type FieldView } from './fields';
 import { GROUPS, type Group } from './schema';
 import type { Store } from './store';
@@ -155,36 +155,7 @@ export function buildInputCards(host: HTMLElement, store: Store) {
     // definition of the selected parameter, at the bottom of the card
     const help = document.createElement('footer');
     help.className = 'card-help';
-    help.setAttribute('aria-live', 'polite');
-    const showHelp = (key: string | null) => {
-      body.querySelectorAll('.field.selected').forEach((r) => r.classList.remove('selected'));
-      const f = key ? g.fields.find((x) => x.key === key) : undefined;
-      if (!f) {
-        help.classList.add('empty');
-        help.textContent = 'Select a parameter to see its definition.';
-        return;
-      }
-      body.querySelector(`.field[data-key="${key}"]`)?.classList.add('selected');
-      help.classList.remove('empty');
-      const name = document.createElement('strong');
-      name.textContent = f.label + (f.unit ? ` (${f.unit})` : '');
-      const text = document.createElement('p');
-      text.textContent = DESCRIPTIONS[f.key] ?? f.help ?? '';
-      help.replaceChildren(name, text);
-      if (DESCRIPTIONS[f.key] && f.help) {
-        const extra = document.createElement('p');
-        extra.className = 'muted';
-        extra.textContent = f.help;
-        help.append(extra);
-      }
-    };
-    const pick = (e: Event) => {
-      const row = (e.target as Element).closest('.field') as HTMLElement | null;
-      if (row?.dataset.key) showHelp(row.dataset.key);
-    };
-    body.addEventListener('focusin', pick);
-    body.addEventListener('pointerdown', pick);
-    showHelp(null);
+    attachDescriptions(body, help, { placeholder: 'Select a parameter to see its definition.' });
     el.append(head, body, help);
     const ref: CardRef = { id: g.id, el, group: g, views, sum, collapseBtn, wideBtn };
     cards.set(g.id, ref);

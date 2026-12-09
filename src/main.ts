@@ -3,6 +3,7 @@ import type { AnalysisResult, Want } from './engine/analysis';
 import type { ArrayConfig } from './engine/types';
 import { download, fmt, isDark } from './ui/plot';
 import { PRESETS } from './ui/presets';
+import { attachDescriptions } from './ui/describe';
 import { buildInputCards } from './ui/inputs';
 import { normalize, Store } from './ui/store';
 import { activeTab } from './ui/tabs/active';
@@ -142,7 +143,13 @@ for (const t of tabs) {
   panels.append(p);
   panelOf.set(t.id, p);
   t.mount(p, store);
+  // definitions for anything selected in this tab, in a bar pinned to the bottom of the view
+  const bar = document.createElement('div');
+  bar.className = 'floating';
+  p.append(bar);
+  attachDescriptions(p, bar);
 }
+attachDescriptions([$('.opbar'), $('#metrics')], $('#top-desc'));
 function activate(id: string) {
   active = id;
   localStorage.setItem('antenna-lab-tab', id);

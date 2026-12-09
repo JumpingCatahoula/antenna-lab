@@ -304,6 +304,7 @@ export function hardwareTab(): Tab {
       const sel = document.createElement('select');
       sel.className = 'inline-select';
       sel.setAttribute('aria-label', 'Colour patches by');
+      sel.dataset.desc = 'Colour patches by';
       for (const [v, tx] of [
         ['copper', 'Patches: copper'],
         ['amp', 'Patches: amplitude'],
@@ -316,6 +317,7 @@ export function hardwareTab(): Tab {
       });
       const lab = document.createElement('label');
       lab.className = 'inline-check';
+      lab.dataset.desc = 'Explode layers';
       const cb = document.createElement('input');
       cb.type = 'checkbox';
       cb.checked = exploded;
@@ -327,6 +329,7 @@ export function hardwareTab(): Tab {
       lab.append(cb, ' Explode layers');
       const reset = document.createElement('button');
       reset.className = 'ghost small';
+      reset.dataset.desc = 'Reset view';
       reset.textContent = 'Reset view';
       reset.addEventListener('click', () => {
         camera = null;

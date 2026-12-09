@@ -123,4 +123,16 @@ export const DESCRIPTIONS: Record<string, string> = {
   dutyPct: 'Fraction of time spent transmitting. It sets the average RF power and the PA DC power.',
   reqSnrDb: 'SNR required for detection at the desired probability of detection and false-alarm rate (about 13 dB for Pd = 0.9, Pfa = 10⁻⁶ on a single pulse).',
   radarLossDb: 'Combined radar losses: processing, straddle, beam-shape and other system losses.',
+
+  // View controls inside the tabs
+  cutPlane: 'Which cut through the pattern to plot: the scan plane through the beam, the orthogonal plane through the beam, the principal xz (φ = 0°) or yz (φ = 90°) planes, the diagonal, or a custom φ.',
+  cutPhiCustom: 'Azimuth φ of the custom cut plane; the cut runs from θ = −90° to +90° through broadside.',
+  showBandEdges: 'Overlay the pattern at the lowest and highest frequency of the swept band (± half the band around f). With phase shifters this shows the beam squinting.',
+  showCrossPol: 'Overlay the cross-polarized pattern (Ludwig-3), set by the element XPD and by the circular-polarization hybrid.',
+  showElement: 'Overlay the element pattern, normalized to the beam peak. The array pattern can never exceed this envelope, which is why gain falls as you scan.',
+  showSubarray: 'Overlay the subarray pattern (hybrid architecture). Subarray grating lobes and squint are bounded by this envelope.',
+  floorDb: 'Dynamic range shown below the peak. A larger range reveals the far sidelobes and quantization lobes.',
+  uvRes: 'Number of grid points per axis in the u-v map. Finer grids resolve narrow beams and sidelobes, but take longer.',
+  extendedUV: 'Extend the u-v map beyond the unit circle into invisible space. Grating lobes sit there until scanning moves them into the visible region.',
+  sweepPct: 'Total width of the frequency sweep, as a percentage of f₀, used for band-edge overlays and the wideband analysis.',
 };
