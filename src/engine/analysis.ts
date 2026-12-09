@@ -7,7 +7,7 @@ import { makeElement, polarizationPorts, type ElementFn } from './element';
 import { buildGeometry, type Geometry } from './geometry';
 import { commBudget, radarBudget, type BudgetLine } from './link';
 import { analyzeCut, gratingLobes, maxScanNoGratingLobe, reciprocalPoints, type CutMetrics, type GratingLobe } from './metrics';
-import { afGrid, afPoints, linspace, powerGridSize, radiatedPower } from './pattern';
+import { afGrid, afLine, afPoints, linspace, powerGridSize, radiatedPower } from './pattern';
 import { powerBudget, type PowerResult } from './power';
 import { rxSystem, txSystem, type RxResult, type TxResult } from './rfchain';
 import { computeTaper, taperEfficiency } from './taper';
@@ -210,7 +210,8 @@ function cutPoints(kind: 'phi' | 'ortho', phiDeg: number, theta0: number, step: 
       us[i] = s * cp;
       vs[i] = s * sp;
     }
-    return { x, us, vs };
+    const ts = Float64Array.from(x, (t) => Math.sin(t * DEG));
+    return { x, us, vs, line: { u0: 0, v0: 0, du: cp, dv: sp, ts } as Line };
   }
   // Orthogonal cut through the beam: (u0,v0) + t·n, n ⟂ scan plane; x = great-circle angle from beam
   const { u: u0, v: v0 } = dirToUV(theta0, phiDeg);
@@ -223,19 +224,30 @@ function cutPoints(kind: 'phi' | 'ortho', phiDeg: number, theta0: number, step: 
   const x = linspace(-span, span, n);
   const us = new Float64Array(n);
   const vs = new Float64Array(n);
+  const ts = new Float64Array(n);
   for (let i = 0; i < n; i++) {
     // invert α = acos(s0² + c0·sqrt(c0² − t²)) for t
     const ca = Math.cos(x[i] * DEG);
     const w = c0 > 1e-9 ? (ca - s0sq) / c0 : 0;
     const t = Math.sign(x[i]) * Math.sqrt(Math.max(0, c0 * c0 - w * w));
+    ts[i] = t;
     us[i] = u0 + t * nx;
     vs[i] = v0 + t * ny;
   }
-  return { x, us, vs };
+  return { x, us, vs, line: { u0, v0, du: nx, dv: ny, ts } as Line };
 }
 
-function evalCo(c: Ctx, w: Complex, k: number, us: Float64Array, vs: Float64Array, withCross = false) {
-  const af = afPoints(c.g, w, k, us, vs);
+/** Points on a straight line in u-v: (u0 + t·du, v0 + t·dv). */
+interface Line {
+  u0: number;
+  v0: number;
+  du: number;
+  dv: number;
+  ts: Float64Array;
+}
+
+function evalCo(c: Ctx, w: Complex, k: number, us: Float64Array, vs: Float64Array, withCross = false, line?: Line) {
+  const af = line ? afLine(c.g, w, k, line.u0, line.v0, line.du, line.dv, line.ts) : afPoints(c.g, w, k, us, vs);
   const n = us.length;
   const co = new Float64Array(n);
   const cx = withCross ? new Float64Array(n) : undefined;
@@ -283,7 +295,7 @@ export function analyze(cfg: ArrayConfig, want: Want = {}): AnalysisResult {
   // Primary cuts (always): scan plane and orthogonal through the beam
   const mkCut = (kind: 'phi' | 'ortho', phi: number, w: Complex, kk: number, PP: number, withCross = false) => {
     const pts = cutPoints(kind, phi, theta0, step);
-    const ev = evalCo(c, w, kk, pts.us, pts.vs, withCross);
+    const ev = evalCo(c, w, kk, pts.us, pts.vs, withCross, pts.line);
     return { x: pts.x, co: toDbi(ev.co, PP), cx: ev.cx ? toDbi(ev.cx, PP) : undefined, pts };
   };
   const scanCut = mkCut('phi', phi0, wRx, k, P);
@@ -385,7 +397,7 @@ function cutAnalysis(c: Ctx, wRx: Complex, P: number, k: number, step: number, p
   const xLabel = kind === 'ortho' ? 'Angle from beam (deg)' : 'θ (deg)';
 
   const traces: Trace[] = [];
-  const main = evalCo(c, wRx, k, pts.us, pts.vs, cfg.showCrossPol);
+  const main = evalCo(c, wRx, k, pts.us, pts.vs, cfg.showCrossPol, pts.line);
   const mainDb = toDbi(main.co, P);
   traces.push({ name: `Co-pol @ ${cfg.fGHz} GHz`, x: pts.x, y: mainDb, kind: 'main' });
   if (main.cx) traces.push({ name: 'Cross-pol', x: pts.x, y: toDbi(main.cx, P), kind: 'cross' });
@@ -396,7 +408,7 @@ function cutAnalysis(c: Ctx, wRx: Complex, P: number, k: number, step: number, p
       const ke = (2 * Math.PI * fe) / C0;
       const we = weights(c, { fHz: fe, theta0, phi0 });
       const Pe = radiatedPower(c.g, we, c.el, c.elKey, ke, Math.min(301, powerGridSize(c.g, ke)));
-      traces.push({ name: `${(fe / 1e9).toFixed(3)} GHz`, x: pts.x, y: toDbi(evalCo(c, we, ke, pts.us, pts.vs).co, Pe), kind: 'band' });
+      traces.push({ name: `${(fe / 1e9).toFixed(3)} GHz`, x: pts.x, y: toDbi(evalCo(c, we, ke, pts.us, pts.vs, false, pts.line).co, Pe), kind: 'band' });
     }
   }
 
@@ -414,7 +426,7 @@ function cutAnalysis(c: Ctx, wRx: Complex, P: number, k: number, step: number, p
       if (th > 89) continue;
       const wb = weights(c, { fHz: f, theta0: th, phi0: ph });
       const Pb = radiatedPower(c.g, wb, c.el, c.elKey, k, Math.min(301, powerGridSize(c.g, k)));
-      traces.push({ name: `Beam ${b + 1} (${off > 0 ? '+' : ''}${off}°)`, x: pts.x, y: toDbi(evalCo(c, wb, k, pts.us, pts.vs).co, Pb), kind: 'beam' });
+      traces.push({ name: `Beam ${b + 1} (${off > 0 ? '+' : ''}${off}°)`, x: pts.x, y: toDbi(evalCo(c, wb, k, pts.us, pts.vs, false, pts.line).co, Pb), kind: 'beam' });
     }
   }
 
@@ -430,7 +442,7 @@ function cutAnalysis(c: Ctx, wRx: Complex, P: number, k: number, step: number, p
   }
   if (cfg.showSubarray && cfg.architecture === 'subarray') {
     const ws = weights(c, { fHz: cfg.fGHz * 1e9, theta0, phi0, onlySub: centralSubarray(c.g) });
-    const sp = evalCo(c, ws, k, pts.us, pts.vs).co;
+    const sp = evalCo(c, ws, k, pts.us, pts.vs, false, pts.line).co;
     let mx = 0;
     for (const v of sp) mx = Math.max(mx, v);
     traces.push({ name: 'Subarray pattern (norm.)', x: pts.x, y: Float64Array.from(sp, (v) => peak + db10(Math.max(v / mx, 1e-30))), kind: 'subarray' });
@@ -504,7 +516,7 @@ function scanAnalysis(c: Ctx, f: number): ScanResult {
     const d = db10((4 * Math.PI * coAt(c, w, k, th, cfg.phi0)) / P);
     if (th === 0) d0 = d;
     const pts = cutPoints('phi', cfg.phi0, th, step);
-    const cut = toDbi(evalCo(c, w, k, pts.us, pts.vs).co, P);
+    const cut = toDbi(evalCo(c, w, k, pts.us, pts.vs, false, pts.line).co, P);
     const m = analyzeCut(pts.x, cut, th);
     const e = c.el(th * DEG, cfg.phi0 * DEG);
     out.theta0.push(th);
@@ -543,11 +555,14 @@ function freqAnalysis(c: Ctx): FreqResult {
     const th = linspace(theta0 - win, theta0 + win, n);
     const us = new Float64Array(n);
     const vs = new Float64Array(n);
+    const ts = new Float64Array(n);
     for (let i = 0; i < n; i++) {
       const s = Math.sin(th[i] * DEG);
+      ts[i] = s;
       us[i] = s * Math.cos(phi0 * DEG);
       vs[i] = s * Math.sin(phi0 * DEG);
     }
+    const line: Line = { u0: 0, v0: 0, du: Math.cos(phi0 * DEG), dv: Math.sin(phi0 * DEG), ts };
     const wi = weights(c, { fHz, theta0, phi0, ideal: true });
     const Pi = radiatedPower(g, wi, c.el, c.elKey, k, M);
     const di = db10((4 * Math.PI * coAt(c, wi, k, theta0, phi0)) / Pi);
@@ -555,7 +570,7 @@ function freqAnalysis(c: Ctx): FreqResult {
     modes.forEach((m, j) => {
       const w = weights(c, { fHz, theta0, phi0, ...m.spec });
       const Pm = radiatedPower(g, w, c.el, c.elKey, k, M);
-      const cut = evalCo(c, w, k, us, vs).co;
+      const cut = evalCo(c, w, k, us, vs, false, line).co;
       let pk = 0;
       for (let i = 1; i < n; i++) if (cut[i] > cut[pk]) pk = i;
       let pt = th[pk];

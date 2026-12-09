@@ -1,6 +1,7 @@
 import type { Geometry } from './geometry';
 import type { ElementFn } from './element';
 import type { Complex } from './types';
+import { fft, fft2, nextPow2 } from './fft';
 import { DEG } from './units';
 
 /**
@@ -169,8 +170,11 @@ function elementPowerGrid(el: ElementFn, M: number, key: string) {
   return out;
 }
 
-/** Total radiated power ∫|E|² dΩ over the forward hemisphere (arbitrary units). */
-export function radiatedPower(g: Geometry, w: Complex, el: ElementFn, elKey: string, k: number, M = powerGridSize(g, k)) {
+/**
+ * Reference implementation: total radiated power ∫|E|² dΩ by evaluating |AF|² on the
+ * full u-v quadrature grid. O(rows·M²) per weight set. Kept for testing the fast path.
+ */
+export function radiatedPowerGrid(g: Geometry, w: Complex, el: ElementFn, elKey: string, k: number, M = powerGridSize(g, k)) {
   const us = linspace(-1, 1, M);
   const af = afGrid(g, w, k, us, us);
   const cw = cellWeights(M);
@@ -222,4 +226,220 @@ export function coPowerAt(g: Geometry, w: Complex, el: ElementFn, k: number, the
   const af = afPoints(g, w, k, [s * Math.cos(phiDeg * DEG)], [s * Math.sin(phiDeg * DEG)]);
   const e = el(thetaDeg * DEG, phiDeg * DEG);
   return (af.re[0] ** 2 + af.im[0] ** 2) * e.co ** 2;
+}
+
+/* ---------- fast radiated power ---------- */
+
+/**
+ * Elements mapped onto an integer (h, r) lattice grid: x = xMin + h·sx, y = yMin + r·dy.
+ * A triangular lattice uses sx = dx/2 so both row offsets land on the grid.
+ */
+export interface LatticeGrid {
+  W: number;
+  H: number;
+  sx: number;
+  sy: number;
+  h: Int32Array;
+  r: Int32Array;
+}
+
+const gridCache = new WeakMap<Geometry, LatticeGrid>();
+
+export function latticeGrid(g: Geometry): LatticeGrid {
+  const hit = gridCache.get(g);
+  if (hit) return hit;
+  const sx = g.lattice === 'tri' ? g.dx / 2 : g.dx;
+  const sy = g.dy;
+  let xMin = Infinity;
+  let yMin = Infinity;
+  for (let i = 0; i < g.n; i++) {
+    xMin = Math.min(xMin, g.x[i]);
+    yMin = Math.min(yMin, g.y[i]);
+  }
+  const h = new Int32Array(g.n);
+  const r = new Int32Array(g.n);
+  let W = 1;
+  let H = 1;
+  for (let i = 0; i < g.n; i++) {
+    h[i] = Math.round((g.x[i] - xMin) / sx);
+    r[i] = Math.round((g.y[i] - yMin) / sy);
+    W = Math.max(W, h[i] + 1);
+    H = Math.max(H, r[i] + 1);
+  }
+  const lg = { W, H, sx, sy, h, r };
+  gridCache.set(g, lg);
+  return lg;
+}
+
+interface Coupling {
+  C: Float64Array; // C[Δr·W + Δh], Δh ∈ [0, W), Δr ∈ [0, H)
+  Px: number;
+  Py: number;
+  spectrum: Float64Array; // real FFT of C circularly extended to Px × Py
+}
+
+const tableCache = new Map<string, Coupling>();
+
+/**
+ * Coupling table C(Δh, Δr) = Σ_grid |element|²·w_cell·cos(kΔx u)·cos(kΔy v): the same u-v
+ * quadrature as radiatedPowerGrid, applied to a pair of elements at offset (Δx, Δy).
+ * The element power pattern and cell weights are even in u and in v, so C is real and
+ * even and only the u ≥ 0, v ≥ 0 quadrant of the grid needs summing.
+ * Depends on geometry spacing, frequency and element only — not on the weights.
+ */
+export function couplingTable(lg: LatticeGrid, el: ElementFn, elKey: string, k: number, M: number): Coupling {
+  const { W, H } = lg;
+  const Px = nextPow2(2 * W - 1);
+  const Py = nextPow2(2 * H - 1);
+  const key = `${elKey}|${M}|${k}|${W}|${H}|${lg.sx}|${lg.sy}`;
+  const hit = tableCache.get(key);
+  if (hit) return hit;
+  const cw = cellWeights(M);
+  const ep = elementPowerGrid(el, M, elKey);
+  const us = linspace(-1, 1, M);
+  const c = (M - 1) >> 1; // index of u = 0 (M is odd)
+  const odd = M % 2 === 1;
+  // quadrature weights folded onto the quadrant: centre once, mirrored points twice
+  const fold = (i: number) => (!odd ? 1 : i === c ? 1 : 2);
+  const i0 = odd ? c : 0;
+  const nq = M - i0;
+  const cu = new Float64Array(W * nq);
+  for (let a = 0; a < W; a++) for (let i = i0; i < M; i++) cu[a * nq + i - i0] = Math.cos(k * a * lg.sx * us[i]);
+  const S = new Float64Array(M * W);
+  const row = new Float64Array(nq);
+  const jStart = odd ? c : 0;
+  for (let j = jStart; j < M; j++) {
+    let last = -1;
+    for (let i = i0; i < M; i++) {
+      const v = ep[j * M + i] * cw[j * M + i] * fold(i);
+      row[i - i0] = v;
+      if (v !== 0) last = i - i0;
+    }
+    if (last < 0) continue;
+    for (let a = 0; a < W; a++) {
+      let s = 0;
+      const off = a * nq;
+      for (let i = 0; i <= last; i++) s += row[i] * cu[off + i];
+      S[j * W + a] = s * fold(j);
+    }
+  }
+  const C = new Float64Array(W * H);
+  for (let b = 0; b < H; b++) {
+    for (let j = jStart; j < M; j++) {
+      const cv = Math.cos(k * b * lg.sy * us[j]);
+      const off = j * W;
+      for (let a = 0; a < W; a++) C[b * W + a] += cv * S[off + a];
+    }
+  }
+  if (!odd) {
+    // even M: the quadrant fold above is not exact; sum the full grid instead (rare)
+    C.fill(0);
+    for (let j = 0; j < M; j++)
+      for (let i = 0; i < M; i++) {
+        const gv = ep[j * M + i] * cw[j * M + i];
+        if (!gv) continue;
+        for (let b = 0; b < H; b++) {
+          const cv = Math.cos(k * b * lg.sy * us[j]) * gv;
+          for (let a = 0; a < W; a++) C[b * W + a] += cv * Math.cos(k * a * lg.sx * us[i]);
+        }
+      }
+  }
+  // Circularly extend (even in both axes) and transform once: P = (1/N) Σ |F_w|²·Ĉ
+  const re = new Float64Array(Px * Py);
+  const im = new Float64Array(Px * Py);
+  for (let db = -(H - 1); db < H; db++) {
+    const rowOff = ((db + Py) % Py) * Px;
+    for (let da = -(W - 1); da < W; da++) re[rowOff + ((da + Px) % Px)] = C[Math.abs(db) * W + Math.abs(da)];
+  }
+  fft2(re, im, Px, Py);
+  const out: Coupling = { C, Px, Py, spectrum: re };
+  if (tableCache.size > 48) tableCache.clear();
+  tableCache.set(key, out);
+  return out;
+}
+
+/**
+ * Total radiated power ∫|E|² dΩ over the forward hemisphere (arbitrary units).
+ * P = Σ_Δ A(Δ)·C(Δ) with A the weight autocorrelation; by Parseval this is
+ * (1/N) Σ_ν |FFT(w)(ν)|²·FFT(C)(ν), so each weight set costs one forward 2-D FFT.
+ * Same quadrature as radiatedPowerGrid.
+ */
+export function radiatedPower(g: Geometry, w: Complex, el: ElementFn, elKey: string, k: number, M = powerGridSize(g, k)) {
+  const lg = latticeGrid(g);
+  const { Px, Py, spectrum } = couplingTable(lg, el, elKey, k, M);
+  const re = new Float64Array(Px * Py);
+  const im = new Float64Array(Px * Py);
+  for (let n = 0; n < g.n; n++) {
+    const idx = lg.r[n] * Px + lg.h[n];
+    re[idx] += w.re[n];
+    im[idx] += w.im[n];
+  }
+  // rows above H are zero: transform only the occupied rows, then all columns
+  for (let r = 0; r < lg.H; r++) fft(re, im, false, r * Px, 1, Px);
+  for (let col = 0; col < Px; col++) fft(re, im, false, col, Px, Py);
+  let P = 0;
+  for (let i = 0; i < re.length; i++) P += (re[i] * re[i] + im[i] * im[i]) * spectrum[i];
+  return P / (Px * Py);
+}
+
+/* ---------- fast pattern along a straight line in u-v ---------- */
+
+/**
+ * AF at points (u0 + t·du, v0 + t·dv). Elements whose positions project to the same
+ * coordinate along (du, dv) are merged first (exact), so a principal-plane cut costs
+ * O(columns) per point instead of O(N). Falls back to afPoints when little merges.
+ */
+export function afLine(g: Geometry, w: Complex, k: number, u0: number, v0: number, du: number, dv: number, ts: ArrayLike<number>): Complex {
+  const n = ts.length;
+  const L = Math.max(g.halfX, g.halfY, 1e-9);
+  const tol = 1e-9 * L;
+  const map = new Map<number, number>();
+  const pos: number[] = [];
+  const gr: number[] = [];
+  const gi: number[] = [];
+  for (let i = 0; i < g.n; i++) {
+    if (w.re[i] === 0 && w.im[i] === 0) continue;
+    const p = g.x[i] * du + g.y[i] * dv;
+    const key = Math.round(p / tol);
+    let j = map.get(key);
+    if (j === undefined) {
+      j = pos.length;
+      map.set(key, j);
+      pos.push(p);
+      gr.push(0);
+      gi.push(0);
+    }
+    const ph = k * (g.x[i] * u0 + g.y[i] * v0);
+    const c = Math.cos(ph);
+    const s = Math.sin(ph);
+    gr[j] += w.re[i] * c - w.im[i] * s;
+    gi[j] += w.re[i] * s + w.im[i] * c;
+  }
+  const G = pos.length;
+  if (G > g.n / 4 && G > 64) {
+    const us = new Float64Array(n);
+    const vs = new Float64Array(n);
+    for (let i = 0; i < n; i++) {
+      us[i] = u0 + ts[i] * du;
+      vs[i] = v0 + ts[i] * dv;
+    }
+    return afPoints(g, w, k, us, vs);
+  }
+  const outRe = new Float64Array(n);
+  const outIm = new Float64Array(n);
+  for (let i = 0; i < n; i++) {
+    const kt = k * ts[i];
+    let sr = 0;
+    let si = 0;
+    for (let j = 0; j < G; j++) {
+      const ph = kt * pos[j];
+      const c = Math.cos(ph);
+      const s = Math.sin(ph);
+      sr += gr[j] * c - gi[j] * s;
+      si += gr[j] * s + gi[j] * c;
+    }
+    outRe[i] = sr;
+    outIm[i] = si;
+  }
+  return { re: outRe, im: outIm };
 }
