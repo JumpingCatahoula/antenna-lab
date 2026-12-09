@@ -1,0 +1,23 @@
+{
+  "name": "antenna-lab",
+  "version": "1.0.0",
+  "description": "Phased-array antenna analysis tool",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@types/plotly.js": "^3.0.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "plotly.js-dist-min": "^4.3.1"
+  },
+  "private": true
+}

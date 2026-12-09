@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Antenna Lab — phased-array analysis</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cg fill='%23257de0'%3E%3Crect x='1' y='1' width='4' height='4'/%3E%3Crect x='6' y='1' width='4' height='4'/%3E%3Crect x='11' y='1' width='4' height='4'/%3E%3Crect x='1' y='6' width='4' height='4'/%3E%3Crect x='6' y='6' width='4' height='4'/%3E%3Crect x='11' y='6' width='4' height='4'/%3E%3Crect x='1' y='11' width='4' height='4'/%3E%3Crect x='6' y='11' width='4' height='4'/%3E%3Crect x='11' y='11' width='4' height='4'/%3E%3C/g%3E%3C/svg%3E" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <span>Antenna Lab</span>
+      </div>
+      <input id="cfg-name" class="cfg-name" aria-label="Configuration name" />
+      <div class="actions">
+        <select id="preset" aria-label="Load preset"></select>
+        <button id="import" class="ghost">Import</button>
+        <button id="export" class="ghost">Export</button>
+        <button id="reset" class="ghost">Reset</button>
+        <button id="theme" class="ghost" aria-label="Toggle light/dark theme">◐</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
+      </div>
+    </header>
+
+    <div class="shell">
+      <aside class="sidebar">
+        <div id="sidebar-body"></div>
+      </aside>
+
+      <main class="main">
+        <section class="opbar card">
+          <div class="op" data-op="f0GHz">
+            <label>Design f₀</label>
+            <input type="range" aria-label="Design frequency" />
+            <span class="numwrap"><input type="number" step="any" aria-label="Design frequency GHz" /><span class="unit">GHz</span></span>
+          </div>
+          <div class="op" data-op="fGHz">
+            <label>Frequency f <button id="f-reset" class="link" title="Set f = f₀">= f₀</button></label>
+            <input type="range" aria-label="Analysis frequency" />
+            <span class="numwrap"><input type="number" step="any" aria-label="Analysis frequency GHz" /><span class="unit">GHz</span></span>
+          </div>
+          <div class="op" data-op="theta0">
+            <label>Scan θ₀</label>
+            <input type="range" min="0" max="85" step="0.5" aria-label="Scan angle theta" />
+            <span class="numwrap"><input type="number" min="0" max="89" step="0.5" aria-label="Scan theta degrees" /><span class="unit">°</span></span>
+          </div>
+          <div class="op" data-op="phi0">
+            <label>Scan plane φ₀</label>
+            <input type="range" min="-180" max="180" step="1" aria-label="Scan plane phi" />
+            <span class="numwrap"><input type="number" min="-180" max="180" step="1" aria-label="Scan phi degrees" /><span class="unit">°</span></span>
+          </div>
+          <div class="op op-actions">
+            <button id="animate" class="ghost">▶ Sweep θ₀</button>
+            <span id="status" class="status"></span>
+          </div>
+        </section>
+
+        <section id="metrics" class="metrics" aria-live="polite"></section>
+        <div id="warnings"></div>
+
+        <nav id="tabs" class="tabs" role="tablist"></nav>
+        <div id="panels"></div>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
