@@ -14,6 +14,17 @@ export const GLOSSARY: [string | RegExp, string][] = [
 
   ['Compute time', 'Time the background worker took for the latest analysis. Large arrays, fine u-v grids and the scan and wideband sweeps take longest; the controls stay live meanwhile.'],
 
+  // ---------- tabs ----------
+  ['Tab: Layout', 'Where every element sits on the aperture and how it is driven. Colour shows amplitude, commanded phase, subarray or active |Γ|, alongside the key geometry figures. Start here to check the lattice, taper and subarray partition.'],
+  ['Tab: Hardware 3-D', 'An exploded 3-D model of the physical stack: radiating patches, feeds, beamformer chips, ADCs and the digital beamformer, with the beam direction. It shows where the signal is digitized for the chosen architecture.'],
+  ['Tab: Pattern cuts', 'Directivity versus angle along one plane through the pattern. Overlay band edges (squint), cross-pol, the element and subarray patterns, and simultaneous beams; read off peak, beamwidth and sidelobes.'],
+  ['Tab: u-v map', 'The whole forward hemisphere in direction-cosine space (u, v) as a heat map. Grating lobes, quantization lobes and the visible-region circle are easy to see here. Click anywhere to steer the beam there.'],
+  ['Tab: 3-D pattern', 'The full radiation pattern as a 3-D surface. Its radius is directivity in dB above the display floor. Good for an intuitive view of the beam and its sidelobe structure.'],
+  ['Tab: Scan performance', 'How the array behaves as it steers: directivity and realized gain, beamwidth and peak sidelobe versus scan angle in the φ₀ plane, with grating-lobe regions shaded.'],
+  ['Tab: Active element', 'Effects of mutual coupling: embedded patterns of centre, edge and corner elements against the isolated element, plus active reflection and mismatch loss versus scan.'],
+  ['Tab: Wideband / squint', 'Behaviour across frequency at a fixed scan: beam pointing and loss in the intended direction for phase-shifter, true-time-delay, hybrid and element-digital steering, and the resulting instantaneous bandwidth.'],
+  ['Tab: System & link', 'System-level figures: the architecture comparison (noise, dynamic range, data rate, beams, DC power), transmit and receive budgets, the noise cascade, and the communication or radar link budget.'],
+
   // ---------- headline metrics ----------
   ['Directivity @ θ₀', 'Directivity in the commanded direction, from numerical integration of the full pattern, including element pattern, taper, quantization and errors. Realized gain also subtracts radiator loss and, with coupling on, the active mismatch loss.'],
   ['Beamwidth', 'Half-power (−3 dB) beamwidth of the main beam: first in the scan plane, then in the orthogonal plane through the beam. Scanning broadens the scan-plane beamwidth by about 1/cos θ₀.'],

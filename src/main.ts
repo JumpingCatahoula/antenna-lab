@@ -135,6 +135,7 @@ for (const t of tabs) {
   b.role = 'tab';
   b.textContent = t.title;
   b.dataset.tab = t.id;
+  b.dataset.desc = `Tab: ${t.title}`;
   b.addEventListener('click', () => activate(t.id));
   nav.append(b);
   const p = document.createElement('div');
@@ -149,7 +150,7 @@ for (const t of tabs) {
   p.append(bar);
   attachDescriptions(p, bar);
 }
-attachDescriptions([$('.opbar'), $('#metrics')], $('#top-desc'));
+attachDescriptions([$('.opbar'), $('#metrics'), nav], $('#top-desc'));
 function activate(id: string) {
   active = id;
   localStorage.setItem('antenna-lab-tab', id);

@@ -49,7 +49,7 @@ function resolve(el: HTMLElement): Entry | null {
   }
   const label = labelFor(el);
   const text = lookupGlossary(label);
-  return text ? { id: `label:${label}`, title: label, text } : null;
+  return text ? { id: `label:${label}`, title: label.replace(/^Tab: (.*)$/, '$1 tab'), text } : null;
 }
 
 export interface DescribeOptions {

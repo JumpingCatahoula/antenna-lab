@@ -733,3 +733,8 @@ table.data tbody tr.desc-selected td {
 .desc-close:hover {
   color: var(--text-primary);
 }
+/* the active tab is already marked; no extra highlight */
+.tabs button.desc-selected {
+  background: none;
+  box-shadow: none;
+}
